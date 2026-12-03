@@ -1,0 +1,29 @@
+{
+  "name": "tvsite",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "tvsite.orosapp.us", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/download/*"]
+  },
+  "vars": {
+    "SITE_ORIGIN": "https://tvsite.orosapp.us",
+    "STRIPE_PRICE_ID": "price_1UiiLWCxSeNTOqV3Kd2h2Qnv",
+    "SALES_ENABLED": "false"
+  },
+  "r2_buckets": [
+    { "binding": "GUIDES", "bucket_name": "tvsite-private" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ORDERS", "class_name": "Order" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Order"] }
+  ]
+}
