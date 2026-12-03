@@ -27,8 +27,7 @@ function fixture() {
     DOWNLOAD_SECRET: "download-fixture",
     PDF_PASSWORD: "sample-password",
     GUIDES: {
-      head: async () => ({ size: sample.length }),
-      get: async () => ({ size: sample.length, body: sample }),
+      get: async () => new TextEncoder().encode(sample).buffer,
     },
   };
   const db = new Map();
@@ -54,7 +53,7 @@ function receive(env, payload = event, offset = 0, signingKey = env.STRIPE_WEBHO
 
 test("checkout stays closed without the PDF and rejects cross-origin requests", async () => {
   const env = fixture();
-  env.GUIDES.head = async () => null;
+  env.GUIDES.get = async () => null;
   const status = await worker.fetch(new Request(origin + "/api/status"), env);
   assert.deepEqual(await status.json(), { available: false });
   for (const [header, expected] of [[origin, 503], ["https://other.example", 403]]) {

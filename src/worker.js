@@ -51,7 +51,7 @@ async function available(env) {
   if (env.SALES_ENABLED !== "true" || !env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET
       || !env.RESEND_API_KEY || !env.EMAIL_FROM || !env.DOWNLOAD_SECRET
       || !env.PDF_PASSWORD || !env.STRIPE_PRICE_ID) return false;
-  return Boolean(await env.GUIDES.head(PDF_KEY));
+  return Boolean(await env.GUIDES.get(PDF_KEY, "arrayBuffer"));
 }
 
 async function checkout(request, env) {
@@ -131,13 +131,13 @@ async function download(url, env) {
   if (Number(validUntil) <= seconds()) {
     return new Response("This download link has expired.", { status: 410, headers: protectedHeaders });
   }
-  const file = await env.GUIDES.get(PDF_KEY);
+  const file = await env.GUIDES.get(PDF_KEY, "arrayBuffer");
   if (!file) return new Response("Download temporarily unavailable.", { status: 503, headers: protectedHeaders });
-  return new Response(file.body, {
+  return new Response(file, {
     headers: {
       ...protectedHeaders,
       "Content-Type": "application/pdf",
-      "Content-Length": String(file.size),
+      "Content-Length": String(file.byteLength),
       "Content-Disposition": 'attachment; filename="Cut-the-Cord.pdf"',
     },
   });
@@ -190,7 +190,7 @@ export class Order {
     if (state.linkSent && state.passwordSent) return;
     const env = this.env;
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !env.DOWNLOAD_SECRET || !env.PDF_PASSWORD
-        || !await env.GUIDES.head(PDF_KEY)) throw new Error("Missing delivery configuration");
+        || !await env.GUIDES.get(PDF_KEY, "arrayBuffer")) throw new Error("Missing delivery configuration");
 
     if (!state.expires) {
       state.expires = seconds() + LINK_LIFETIME;

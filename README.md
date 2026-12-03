@@ -15,7 +15,7 @@ The tests use simulated Stripe and Resend responses. They cover the $5 checkout 
 
 ## Cloudflare setup
 
-1. In the Cloudflare account that owns `orosapp.us`, create an R2 bucket named `tvsite-private`. Leave public access off. Upload the encrypted PDF as `cut-the-cord.pdf` in that bucket. GitHub and the static asset directory contain only storefront files.
+1. Use the `tvsite-private` Workers KV namespace in the Cloudflare account that owns `orosapp.us`. Upload the encrypted PDF to the key `cut-the-cord.pdf` with `npx wrangler kv key put cut-the-cord.pdf --binding GUIDES --path <path-to-encrypted-pdf> --remote`. The namespace has no public file endpoint. GitHub and the static asset directory contain only storefront files.
 2. In **Workers & Pages**, use **Import a repository** to connect `inevitableworry/TVSite`. Use `main` as the production branch, leave the build command blank, and use `npx wrangler deploy` as the deploy command. The repository config assigns the custom domain and creates the order Durable Object. Keep checkout closed on this first deployment.
 3. Add these production Worker variables and secrets in **Settings → Variables and Secrets**. The live, one-time $5 USD Stripe price is already set in the repository's Wrangler config.
 

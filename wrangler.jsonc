@@ -17,8 +17,8 @@
     "STRIPE_PRICE_ID": "price_1UiiLWCxSeNTOqV3Kd2h2Qnv",
     "SALES_ENABLED": "false"
   },
-  "r2_buckets": [
-    { "binding": "GUIDES", "bucket_name": "tvsite-private" }
+  "kv_namespaces": [
+    { "binding": "GUIDES", "id": "351df0fff40a49148afb88cd64b62956" }
   ],
   "durable_objects": {
     "bindings": [{ "name": "ORDERS", "class_name": "Order" }]
