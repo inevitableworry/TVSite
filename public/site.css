@@ -24,7 +24,7 @@ a { color: inherit; }
 .hero { display: grid; grid-template-columns: 1.04fr 1fr; align-items: center; gap: 35px; padding-block: clamp(65px, 9vw, 132px); }
 h1, h2, h3, p { margin: 0; }
 h1, h2 { letter-spacing: -.065em; line-height: .96; }
-h1 { font-size: clamp(50px, 7.8vw, 108px); font-weight: 900; }
+h1 { font-size: clamp(46px, 6.15vw, 88px); font-weight: 900; }
 .intro > p:first-of-type { margin-block: 25px 27px; max-width: 33ch; font-size: clamp(1.06rem, 2vw, 1.32rem); color: var(--muted); }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 17px; min-height: 52px; padding: 11px 20px; border: 2px solid var(--ink); border-radius: 7px; background: var(--action); color: var(--ink); font: inherit; font-weight: 800; text-decoration: none; cursor: pointer; }
 .button span { border-left: 1px solid #806031; padding-left: 14px; }
