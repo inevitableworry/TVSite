@@ -14,7 +14,7 @@
   },
   "vars": {
     "SITE_ORIGIN": "https://tvsite.orosapp.us",
-    "STRIPE_PRICE_ID": "price_1UiiLWCxSeNTOqV3Kd2h2Qnv",
+    "STRIPE_PRICE_ID": "price_1UijezCxSeNTOqV3Vw4b02Fr",
     "SALES_ENABLED": "true"
   },
   "kv_namespaces": [

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/worker.js && node --check public/site.js",
+    "check": "node --check src/worker.js && node --check public/site.js && node --check public/reader.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

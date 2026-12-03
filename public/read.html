@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Read Cut the Cord</title>
+  <link rel="stylesheet" href="/site.css">
+  <script src="/reader.js" defer></script>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="wordmark" href="/"><span class="mark" aria-hidden="true">▰</span> Cut the Cord</a>
+  </header>
+  <main class="reader wrap">
+    <h1>Read the guide</h1>
+    <form id="unlock" class="reader-unlock" hidden>
+      <p>Use the password from your second email.</p>
+      <label for="password">Guide password</label>
+      <input id="password" type="password" autocomplete="off" maxlength="128" required>
+      <button type="submit" class="button">Open guide</button>
+    </form>
+    <p id="reader-status" role="status"></p>
+    <noscript>Turn on JavaScript to open the guide.</noscript>
+    <section id="pages" aria-label="Guide pages" hidden>
+      <nav class="reader-controls" aria-label="Page navigation">
+        <button type="button" id="previous" class="button">Previous</button>
+        <output id="page-number" aria-live="polite"></output>
+        <button type="button" id="next" class="button">Next</button>
+      </nav>
+      <details id="transcript"><summary>Read this page as text</summary><p id="page-text"></p></details>
+      <details id="page-links" hidden><summary>Links on this page</summary><ul></ul></details>
+      <img id="guide-page" hidden alt="">
+    </section>
+  </main>
+</body>
+</html>

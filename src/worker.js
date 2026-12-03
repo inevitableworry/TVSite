@@ -1,4 +1,8 @@
 const PDF_KEY = "cut-the-cord.pdf";
+const READER_PREFIX = "reader/v1/";
+const READER_MANIFEST = READER_PREFIX + "manifest";
+const READER_LINK = "reader-link:";
+const READER_SESSION = "reader-session:";
 const PRICE_CENTS = 500;
 const PRODUCT = "cut-the-cord-pdf";
 const LINK_LIFETIME = 30 * 24 * 60 * 60;
@@ -49,9 +53,9 @@ async function stripeSignature(secret, header, body) {
 
 async function available(env) {
   if (env.SALES_ENABLED !== "true" || !env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET
-      || !env.RESEND_API_KEY || !env.EMAIL_FROM || !env.DOWNLOAD_SECRET
+      || !env.RESEND_API_KEY || !env.EMAIL_FROM || !env.READER_SECRET
       || !env.PDF_PASSWORD || !env.STRIPE_PRICE_ID) return false;
-  return Boolean(await env.GUIDES.get(PDF_KEY, "arrayBuffer"));
+  return Boolean(await env.GUIDES.get(READER_MANIFEST, "json"));
 }
 
 async function checkout(request, env) {
@@ -64,6 +68,7 @@ async function checkout(request, env) {
     "line_items[0][price]": env.STRIPE_PRICE_ID,
     "line_items[0][quantity]": "1",
     "metadata[product]": PRODUCT,
+    "metadata[delivery]": "reader",
     success_url: env.SITE_ORIGIN + "/thanks",
     cancel_url: env.SITE_ORIGIN + "/#buy",
   });
@@ -116,19 +121,29 @@ async function webhook(request, env) {
   const order = env.ORDERS.get(env.ORDERS.idFromName(session.id));
   return order.fetch("https://order.internal/fulfill", {
     method: "POST",
-    body: JSON.stringify({ id: session.id, email }),
+    body: JSON.stringify({ id: session.id, email, reader: session.metadata.delivery === "reader" }),
   });
 }
 
-async function download(url, env) {
-  const token = url.pathname.slice("/download/".length);
-  const [session, validUntil, digest, extra] = token.split(".");
-  if (extra !== undefined || !SESSION_ID.test(session) || !/^\d{10}$/.test(validUntil ?? "")
-      || !env.DOWNLOAD_SECRET || !await matches(await macKey(env.DOWNLOAD_SECRET),
-        session + "." + validUntil, digest)) {
-    return new Response("Invalid download link.", { status: 404, headers: protectedHeaders });
+async function access(token, secret, scope = "") {
+  if (typeof token !== "string" || token.length > 255 || !secret) return null;
+  const [id, validUntil, digest, extra] = token.split(".");
+  if (extra !== undefined || !SESSION_ID.test(id) || !/^\d{10}$/.test(validUntil ?? "")
+      || !await matches(await macKey(secret), scope + id + "." + validUntil, digest)) {
+    return null;
   }
-  if (Number(validUntil) <= seconds()) {
+  return { id, expires: Number(validUntil) };
+}
+
+async function accessToken(secret, scope, id, expires) {
+  const payload = id + "." + expires;
+  return payload + "." + await signature(secret, scope + payload);
+}
+
+async function download(url, env) {
+  const grant = await access(url.pathname.slice("/download/".length), env.DOWNLOAD_SECRET);
+  if (!grant) return new Response("Invalid download link.", { status: 404, headers: protectedHeaders });
+  if (grant.expires <= seconds()) {
     return new Response("This download link has expired.", { status: 410, headers: protectedHeaders });
   }
   const file = await env.GUIDES.get(PDF_KEY, "arrayBuffer");
@@ -143,6 +158,43 @@ async function download(url, env) {
   });
 }
 
+async function unlockReader(request, env) {
+  if (Number(request.headers.get("Content-Length")) > 2048) return json({}, 413);
+  let input;
+  try {
+    input = JSON.parse(await request.text());
+  } catch {
+    return json({ error: "Open the reader link from your email." }, 400);
+  }
+  const grant = await access(input?.link, env.READER_SECRET, READER_LINK);
+  if (!grant) return json({ error: "Open the reader link from your email." }, 404);
+  if (grant.expires <= seconds()) return json({ error: "Your 30-day access has ended." }, 410);
+  if (!env.PDF_PASSWORD || input.password !== env.PDF_PASSWORD) {
+    return json({ error: "That password didn’t match. Check the separate password email." }, 403);
+  }
+  const guide = await env.GUIDES.get(READER_MANIFEST, "json");
+  if (!guide?.pages) return json({ error: "The guide is temporarily unavailable." }, 503);
+  return json({
+    token: await accessToken(env.READER_SECRET, READER_SESSION, grant.id, grant.expires),
+    pages: guide.pages,
+    expires: grant.expires,
+    serverTime: seconds(),
+  });
+}
+
+async function readerPage(request, env, number, details) {
+  const auth = request.headers.get("Authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : null;
+  const grant = await access(token, env.READER_SECRET, READER_SESSION);
+  if (!grant) return json({ error: "Unlock the guide first." }, 403);
+  if (grant.expires <= seconds()) return json({ error: "Your 30-day access has ended." }, 410);
+  const file = await env.GUIDES.get(READER_PREFIX + number + (details ? ".json" : ".png"), "stream");
+  if (!file) return json({ error: "Page unavailable." }, 404);
+  return new Response(file, {
+    headers: { ...protectedHeaders, "Content-Type": details ? "application/json; charset=utf-8" : "image/png" },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -152,6 +204,9 @@ export default {
       }
       if (url.pathname === "/api/checkout" && request.method === "POST") return await checkout(request, env);
       if (url.pathname === "/api/stripe/webhook" && request.method === "POST") return await webhook(request, env);
+      if (url.pathname === "/api/reader/unlock" && request.method === "POST") return await unlockReader(request, env);
+      const page = url.pathname.match(/^\/api\/reader\/pages\/([1-9]\d{0,2})(\/details)?$/);
+      if (page && request.method === "GET") return await readerPage(request, env, page[1], Boolean(page[2]));
       if (url.pathname.startsWith("/download/") && request.method === "GET") return await download(url, env);
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/download/")) {
         return json({ error: "Not found." }, 404);
@@ -185,30 +240,42 @@ export class Order {
     }
   }
 
-  async fulfill({ id, email }) {
+  async fulfill({ id, email, reader }) {
     const state = await this.storage.get("delivery") ?? {};
     if (state.linkSent && state.passwordSent) return;
     const env = this.env;
-    if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !env.DOWNLOAD_SECRET || !env.PDF_PASSWORD
-        || !await env.GUIDES.get(PDF_KEY, "arrayBuffer")) throw new Error("Missing delivery configuration");
+    const accessSecret = reader ? env.READER_SECRET : env.DOWNLOAD_SECRET;
+    if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !accessSecret || !env.PDF_PASSWORD) {
+      throw new Error("Missing delivery configuration");
+    }
+    const guide = reader
+      ? await env.GUIDES.get(READER_MANIFEST, "json")
+      : await env.GUIDES.get(PDF_KEY, "arrayBuffer");
+    if (!guide) throw new Error("Missing guide");
 
     if (!state.expires) {
       state.expires = seconds() + LINK_LIFETIME;
       await this.storage.put("delivery", state);
     }
     if (!state.linkSent) {
-      const token = id + "." + state.expires;
-      const url = env.SITE_ORIGIN + "/download/" + token + "." + await signature(env.DOWNLOAD_SECRET, token);
-      await this.send(id, "link", email, "Your Cut the Cord download",
-        "Download your Cut the Cord PDF here:\n\n" + url
-        + "\n\nThe link is valid for 30 days. Look for a separate email with the PDF password.");
+      const token = await accessToken(accessSecret, reader ? READER_LINK : "", id, state.expires);
+      const url = env.SITE_ORIGIN + (reader ? "/read#" : "/download/") + token;
+      const subject = reader ? "Your Cut the Cord reader link" : "Your Cut the Cord download";
+      const intro = reader ? "Read your Cut the Cord guide here:" : "Download your Cut the Cord PDF here:";
+      const instructions = reader
+        ? "Your link is valid for 30 days. Look for a separate email with the password."
+        : "The link is valid for 30 days. Look for a separate email with the PDF password.";
+      await this.send(id, "link", email, subject, intro + "\n\n" + url + "\n\n" + instructions);
       state.linkSent = true;
       await this.storage.put("delivery", state);
     }
     if (!state.passwordSent) {
-      await this.send(id, "password", email, "Your Cut the Cord PDF password",
-        "Use this password to open the PDF:\n\n" + env.PDF_PASSWORD
-        + "\n\nLook for a separate email with the download link.");
+      await this.send(id, "password", email,
+        reader ? "Your Cut the Cord reader password" : "Your Cut the Cord PDF password",
+        (reader ? "Enter this password in the online reader:" : "Use this password to open the PDF:")
+        + "\n\n" + env.PDF_PASSWORD
+        + (reader ? "\n\nLook for a separate email with your link."
+          : "\n\nLook for a separate email with the download link."));
       state.passwordSent = true;
       await this.storage.put("delivery", state);
     }

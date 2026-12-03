@@ -66,6 +66,19 @@ details p { margin-top: 10px; color: var(--muted); }
 .receipt { padding-block: 90px; }
 .receipt h1 { font-size: clamp(46px, 8vw, 95px); }
 .receipt p { margin-block: 18px; max-width: 55ch; }
+.reader { width: min(800px, calc(100% - 36px)); padding-block: clamp(30px, 6vw, 74px); }
+.reader h1 { font-size: clamp(35px, 6vw, 61px); margin-bottom: 20px; }
+.reader-unlock { max-width: 400px; }
+.reader-unlock p { margin-bottom: 15px; }
+.reader-unlock label { display: block; font-weight: 700; margin-bottom: 5px; }
+.reader-unlock input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 5px; font: inherit; color: inherit; }
+.reader-unlock button { margin-top: 12px; }
+#reader-status { margin-block: 12px; color: var(--muted); }
+.reader-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; }
+.reader-controls button { min-height: 42px; padding-inline: 12px; }
+.reader details { margin-block: 6px 14px; }
+#page-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#guide-page { width: 100%; height: auto; border: 1px solid var(--line); }
 @media (max-width: 690px) {
   .wrap { width: calc(100% - 36px); }
   .top { min-height: 63px; }
